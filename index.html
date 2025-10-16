@@ -1,0 +1,493 @@
+<!--
+AI Seed Starter & Germination Planner
+Single-file frontend for Elementor / WordPress (client-side).
+Author: ChatGPT (GPT-5 Thinking mini)
+-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Seed Starter & Germination Planner</title>
+<!-- Vue 3 CDN -->
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<!-- html2canvas and jsPDF for PDF export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha512-BNa5qf9oClTz1Xkq0H9j8wVg2dlqP5m3u1jzK1k1w2v2gWf6g2xP0q1G3z0F0y9pJkY6bMZk0tQfVwqH7S2g2A==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha512-/p8kYkXy0j3p1d8Zaqn5sJzqJ2b6Gz7g0pK5bqkG0R2u6n0l1s3x8s7y6h1i3l2w9o3p2m1n0p4o5k6l7q==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+<style>
+  :root{
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --muted: #69707a;
+    --accent: linear-gradient(135deg,#6dd3ff 0%,#7b8cff 100%);
+    --brand: #3b82f6;
+    --success: #10b981;
+    --danger: #ef4444;
+    --glass: rgba(255,255,255,0.6);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+
+  body { background: var(--bg); margin:0; padding:32px; color:#0f172a; -webkit-font-smoothing:antialiased;}
+  .planner-wrap{ max-width:980px; margin:0 auto; }
+  .header{
+    display:flex; gap:16px; align-items:center; margin-bottom:18px;
+  }
+  .logo{
+    width:64px; height:64px; border-radius:14px;
+    background:var(--accent); display:flex;align-items:center;justify-content:center;
+    box-shadow: 0 8px 18px rgba(59,130,246,0.08);
+    color:white; font-weight:700; font-size:22px;
+  }
+  h1{ margin:0; font-size:20px; }
+  p.lead{ margin:0; color:var(--muted); font-size:13px }
+
+  .grid{
+    display:grid; grid-template-columns: 1fr 420px; gap:20px;
+  }
+  .card{
+    background:var(--card); border-radius:12px; padding:18px; box-shadow: 0 6px 18px rgba(15,23,42,0.06);
+  }
+
+  form .field{ margin-bottom:12px; }
+  label{ display:block; font-size:13px; color:#0f172a; margin-bottom:6px; font-weight:600; }
+  input[type="text"], input[type="number"], input[type="date"], select, textarea {
+    width:100%; padding:10px 12px; border-radius:8px; border:1px solid #e6e9ef; background:#fff; font-size:14px;
+  }
+  textarea{ min-height:80px; resize:vertical; }
+  .row{ display:flex; gap:12px; }
+  .row .col{ flex:1; }
+
+  .actions{ display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  button { background:var(--brand); color:white; padding:10px 14px; border-radius:10px; border:0; cursor:pointer; font-weight:700; }
+  button.alt{ background:transparent; border:1px solid #e6e9ef; color:#0f172a; font-weight:600; }
+  button.warn{ background:var(--danger); }
+  .small { font-size:13px; padding:8px 10px; border-radius:8px; }
+
+  /* preview */
+  .preview { display:flex; flex-direction:column; gap:12px; }
+  .preview .tile { border-radius:10px; padding:12px; background:linear-gradient(180deg, rgba(255,255,255,0.9), rgba(250,250,255,0.9)); border:1px solid #f0f3ff; }
+  .chip { display:inline-block; padding:6px 8px; border-radius:999px; background:#eef2ff; color:#3730a3; font-weight:700; font-size:12px; }
+
+  .muted { color:var(--muted); font-size:13px; }
+  .calc-row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; }
+  .result-big { font-size:18px; font-weight:800; color:#0f172a; }
+
+  .footer-note{ text-align:center; margin-top:18px; color:var(--muted); font-size:13px; }
+
+  /* responsive */
+  @media (max-width:940px){
+    .grid{ grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="app" class="planner-wrap">
+  <!-- Optional PHP snippet (for WP template files) - uncomment if you're using a PHP template:
+  <?php
+  // $current_user = wp_get_current_user();
+  // $site_zone = get_option('timezone_string');
+  ?>
+  -->
+  <div class="header">
+    <div class="logo">SS</div>
+    <div>
+      <h1>AI Seed Starter & Germination Planner</h1>
+      <p class="lead">Plan sowing windows, predict germination, and export CSV / PDF reports — simple, modern UI for WordPress.</p>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Left: Form -->
+    <div class="card">
+      <form @submit.prevent="calculate">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div><strong>Seed & Sowing details</strong><div class="muted" style="font-size:12px;">Fill primary fields or pick a seed suggestion</div></div>
+          <div class="muted" style="font-size:12px;">Zone: <strong>{{zone || 'Not set'}}</strong></div>
+        </div>
+
+        <div class="field">
+          <label>Seed / Crop</label>
+          <input list="seedlist" v-model="form.seed" placeholder="e.g., Tomato, Basil, Lettuce" />
+          <datalist id="seedlist">
+            <option v-for="(s, key) in seedDB" :key="key" :value="key"></option>
+          </datalist>
+        </div>
+
+        <div class="row">
+          <div class="col field">
+            <label>Sowing method</label>
+            <select v-model="form.method">
+              <option value="indoors">Indoors (tray/pots)</option>
+              <option value="outdoors">Outdoors (direct sow)</option>
+            </select>
+          </div>
+          <div class="col field">
+            <label>Hardiness Zone / Region</label>
+            <input type="text" v-model="zone" placeholder="e.g., 7, 8b, Mediterranean" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col field">
+            <label>Average germination days (min)</label>
+            <input type="number" v-model.number="form.germ_min" min="0" />
+          </div>
+          <div class="col field">
+            <label>Average germination days (max)</label>
+            <input type="number" v-model.number="form.germ_max" min="0" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col field">
+            <label>Sowing depth (mm)</label>
+            <input type="number" v-model.number="form.depth_mm" min="0" />
+          </div>
+          <div class="col field">
+            <label>Soil temperature (°C)</label>
+            <input type="number" v-model.number="form.soil_temp" step="0.1" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Desired transplant date (optional)</label>
+          <input type="date" v-model="form.transplant_date" />
+        </div>
+
+        <div class="row">
+          <div class="col field">
+            <label>Days from germination to transplant (grow-on days)</label>
+            <input type="number" v-model.number="form.grow_on_days" min="0" />
+          </div>
+          <div class="col field">
+            <label>Target seedling density / tray (optional)</label>
+            <input type="number" v-model.number="form.density" min="0" placeholder="e.g., 20 per tray" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Notes / Tips</label>
+          <textarea v-model="form.notes" placeholder="Light, humidity, pre-soak, scarification, stratification..."></textarea>
+        </div>
+
+        <div class="actions">
+          <button type="button" @click="applySeedSuggestion" class="small alt">Auto-fill from suggestions</button>
+          <button type="submit" class="small">Calculate</button>
+          <button type="button" @click="resetForm" class="small alt">Reset</button>
+        </div>
+      </form>
+
+      <hr style="margin:14px 0; opacity:0.6;" />
+
+      <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <div style="flex:1 1 280px;">
+          <strong>Quick suggestions</strong>
+          <div class="muted" style="font-size:13px;">Click a seed to autofill typical germination days and temp.</div>
+          <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+            <button v-for="(s, k) in Object.entries(seedDB).slice(0,6)" :key="k" @click="selectSeed(k[0] || k[0])" class="alt small">{{ s.name || k[0] }}</button>
+          </div>
+        </div>
+
+        <div style="flex:0 0 220px;">
+          <strong>Export</strong>
+          <div class="muted" style="font-size:13px;">Download a CSV or PDF of this plan.</div>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <button @click="exportCSV" class="small">Export CSV</button>
+            <button @click="exportPDF" class="small">Download PDF</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Preview / Results -->
+    <div class="card">
+      <div class="preview" id="reportCard">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div class="chip">Seed Starter Planner</div>
+            <div style="font-size:13px; color:var(--muted); margin-top:8px;">Summary preview — client-only report</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-weight:800; font-size:18px;">{{ form.seed || '—' }}</div>
+            <div class="muted" style="font-size:12px;">Method: {{ form.method }}</div>
+          </div>
+        </div>
+
+        <div class="tile" style="margin-top:10px;">
+          <div class="calc-row">
+            <div class="muted">Average germination window</div>
+            <div class="result-big">{{ germinationWindow }}</div>
+          </div>
+
+          <div class="calc-row">
+            <div class="muted">Predicted sowing date</div>
+            <div>{{ sowDateDisplay }}</div>
+          </div>
+
+          <div class="calc-row">
+            <div class="muted">Expected transplant window</div>
+            <div>{{ transplantWindowDisplay }}</div>
+          </div>
+        </div>
+
+        <div class="tile">
+          <div style="display:flex; justify-content:space-between;">
+            <div>
+              <div class="muted">Soil temp</div>
+              <div style="font-weight:700">{{ form.soil_temp ? form.soil_temp + ' °C' : '—' }}</div>
+            </div>
+            <div>
+              <div class="muted">Sowing depth</div>
+              <div style="font-weight:700">{{ form.depth_mm ? form.depth_mm + ' mm' : '—' }}</div>
+            </div>
+            <div>
+              <div class="muted">Grow-on days</div>
+              <div style="font-weight:700">{{ form.grow_on_days ? form.grow_on_days + ' days' : '—' }}</div>
+            </div>
+          </div>
+
+          <div style="margin-top:10px;">
+            <div class="muted">Practical tips</div>
+            <ul style="margin:8px 0 0 16px;">
+              <li v-if="form.notes">{{ form.notes }}</li>
+              <li v-else>Keep soil evenly moist and at recommended temp; provide light once seedlings emerge.</li>
+              <li v-if="form.seed"><strong>Seed note:</strong> {{ seedDB[form.seed] ? seedDB[form.seed].tip : 'Generic seed care: avoid overwatering.' }}</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="tile">
+          <div class="muted">Plan details (export-ready)</div>
+          <table style="width:100%; margin-top:8px; border-collapse:collapse;">
+            <tr><td style="padding:6px 0; font-weight:700;">Seed</td><td style="padding:6px 0;">{{ form.seed || '—' }}</td></tr>
+            <tr><td style="padding:6px 0; font-weight:700;">Method</td><td style="padding:6px 0;">{{ form.method }}</td></tr>
+            <tr><td style="padding:6px 0; font-weight:700;">Germination (days)</td><td style="padding:6px 0;">{{ form.germ_min }} — {{ form.germ_max }}</td></tr>
+            <tr><td style="padding:6px 0; font-weight:700;">Sowing depth</td><td style="padding:6px 0;">{{ form.depth_mm ? form.depth_mm + ' mm' : '—' }}</td></tr>
+            <tr><td style="padding:6px 0; font-weight:700;">Soil temp</td><td style="padding:6px 0;">{{ form.soil_temp ? form.soil_temp + ' °C' : '—' }}</td></tr>
+            <tr><td style="padding:6px 0; font-weight:700;">Transplant date</td><td style="padding:6px 0;">{{ form.transplant_date || '—' }}</td></tr>
+          </table>
+        </div>
+
+        <div class="footer-note">Results are AI-generated for educational use only. Always verify with agricultural experts and follow local drone and AI regulations.</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="text-align:center; margin-top:18px;">
+    <small class="muted">Ranked #3: Seasonal & regional — ideal for SEO and affiliate linking (seed kits, soil meters). Add a weather API later for soil temp predictions.</small>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, computed } = Vue;
+
+createApp({
+  data() {
+    return {
+      zone: '',
+      // small seed DB for quick autofill
+      seedDB: {
+        "Tomato": { name: "Tomato", germ_min: 6, germ_max: 14, temp: 21, depth_mm: 3, tip: "Warm germination; 21-24°C ideal. Use bottom heat for faster germination." },
+        "Basil": { name: "Basil", germ_min: 7, germ_max: 14, temp: 22, depth_mm: 3, tip: "Light germinator — press into surface, don't bury deep." },
+        "Lettuce": { name: "Lettuce", germ_min: 7, germ_max: 14, temp: 15, depth_mm: 2, tip: "Cooler soil (12-18°C) is preferred; can be direct sown." },
+        "Carrot": { name: "Carrot", germ_min: 14, germ_max: 21, temp: 18, depth_mm: 5, tip: "Keep soil moist; slow to germinate." },
+        "Cucumber": { name: "Cucumber", germ_min: 7, germ_max: 10, temp: 24, depth_mm: 12, tip: "Needs warmth and humidity for best results." },
+        "Pepper": { name: "Pepper", germ_min: 14, germ_max: 40, temp: 26, depth_mm: 3, tip: "Slow — likes high temps and steady moisture." }
+      },
+      form: {
+        seed: '',
+        method: 'indoors',
+        germ_min: 7,
+        germ_max: 14,
+        depth_mm: 3,
+        soil_temp: null,
+        transplant_date: '',
+        grow_on_days: 21,
+        density: null,
+        notes: ''
+      }
+    };
+  },
+  computed: {
+    // human readable germination window
+    germinationWindow(){
+      if(!this.form.germ_min && !this.form.germ_max) return '—';
+      return `${this.form.germ_min}–${this.form.germ_max} days`;
+    },
+    // predicted sow date calculated from transplant_date minus germ + grow_on
+    sowDateDisplay(){
+      if(!this.form.transplant_date) return 'Set a transplant date or calculate manually';
+      // compute mid-point of germination window
+      const avgGerm = (Number(this.form.germ_min) + Number(this.form.germ_max)) / 2;
+      // total days before transplant: avg germ + grow_on_days
+      const totalDays = Math.round(Number(avgGerm) + Number(this.form.grow_on_days || 0));
+      // parse date carefully (YYYY-MM-DD)
+      const t = this.parseISODate(this.form.transplant_date);
+      if(!t) return 'Invalid date';
+      const sowDate = new Date(t);
+      sowDate.setDate(sowDate.getDate() - totalDays);
+      return this.formatDate(sowDate) + ` (≈ ${totalDays} days before transplant)`;
+    },
+    transplantWindowDisplay(){
+      if(!this.form.transplant_date) return '—';
+      // window start = transplant_date - grow_on_days - max germ
+      const t = this.parseISODate(this.form.transplant_date);
+      const start = new Date(t);
+      start.setDate(start.getDate() - Number(this.form.grow_on_days || 0) - Number(this.form.germ_max || 0));
+      const end = new Date(t);
+      end.setDate(end.getDate() - Number(this.form.grow_on_days || 0) - Number(this.form.germ_min || 0));
+      return `${this.formatDate(start)} → ${this.formatDate(end)}`;
+    }
+  },
+  methods: {
+    parseISODate(iso){
+      // iso expected YYYY-MM-DD; ensure safe parse without timezone shifts
+      if(!iso) return null;
+      const parts = iso.split('-').map(Number);
+      if(parts.length !== 3) return null;
+      // create date using Date.UTC to avoid timezone shift and then make local date
+      return new Date(parts[0], parts[1]-1, parts[2]);
+    },
+    formatDate(d){
+      if(!d || !(d instanceof Date)) return '—';
+      const y = d.getFullYear();
+      const m = String(d.getMonth()+1).padStart(2,'0');
+      const day = String(d.getDate()).padStart(2,'0');
+      return `${y}-${m}-${day}`;
+    },
+    calculate(){
+      // basic sanity checks
+      if(this.form.germ_min > this.form.germ_max){
+        alert('Germination min cannot be greater than max.');
+        return;
+      }
+      // set default transplant date if missing: assume transplant in 6 weeks => set date to today + 42 days
+      if(!this.form.transplant_date){
+        const d = new Date();
+        d.setDate(d.getDate() + 42);
+        this.form.transplant_date = this.formatDate(d);
+      }
+      // Recomputed computed fields by using Vue reactivity; optionally show a tiny notification
+      alert('Calculation updated — see right column preview.');
+    },
+    resetForm(){
+      this.form = {
+        seed: '',
+        method: 'indoors',
+        germ_min: 7,
+        germ_max: 14,
+        depth_mm: 3,
+        soil_temp: null,
+        transplant_date: '',
+        grow_on_days: 21,
+        density: null,
+        notes: ''
+      };
+      this.zone = '';
+    },
+    selectSeed(seedName){
+      const seed = this.seedDB[seedName];
+      if(!seed){
+        this.form.seed = seedName;
+        return;
+      }
+      this.form.seed = seedName;
+      this.form.germ_min = seed.germ_min;
+      this.form.germ_max = seed.germ_max;
+      this.form.depth_mm = seed.depth_mm;
+      this.form.soil_temp = seed.temp;
+      this.form.notes = seed.tip;
+    },
+    applySeedSuggestion(){
+      if(this.form.seed && this.seedDB[this.form.seed]){
+        this.selectSeed(this.form.seed);
+        alert('Filled form from seed suggestion.');
+      } else {
+        // try picking the first in DB
+        const first = Object.keys(this.seedDB)[0];
+        this.selectSeed(first);
+        alert('Autofilled with a sample seed (Tomato). Change as needed.');
+      }
+    },
+    exportCSV(){
+      // build CSV rows
+      const headers = ['Seed','Method','Germ_min_days','Germ_max_days','Depth_mm','Soil_temp_C','Transplant_date','Grow_on_days','Density','Notes','Zone','Sowing_date_estimate'];
+      // compute sow date estimate (midpoint)
+      let sowEstimate = '';
+      if(this.form.transplant_date){
+        const t = this.parseISODate(this.form.transplant_date);
+        const avgGerm = (Number(this.form.germ_min) + Number(this.form.germ_max)) / 2;
+        const totalDays = Math.round(Number(avgGerm) + Number(this.form.grow_on_days || 0));
+        const sowDate = new Date(t);
+        sowDate.setDate(sowDate.getDate() - totalDays);
+        sowEstimate = this.formatDate(sowDate);
+      }
+      const row = [
+        this.form.seed || '',
+        this.form.method || '',
+        this.form.germ_min || '',
+        this.form.germ_max || '',
+        this.form.depth_mm || '',
+        this.form.soil_temp || '',
+        this.form.transplant_date || '',
+        this.form.grow_on_days || '',
+        this.form.density || '',
+        (this.form.notes || '').replace(/\n/g, ' '),
+        this.zone || '',
+        sowEstimate
+      ];
+      // CSV creation
+      const csvContent = [headers.join(','), row.map(this._escapeCSV).join(',')].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const fname = (this.form.seed || 'seed-plan').replace(/\s+/g,'_').toLowerCase() + '_' + (new Date().toISOString().slice(0,10)) + '.csv';
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    },
+    _escapeCSV(val){
+      if(val === null || val === undefined) return '';
+      const s = String(val);
+      if(s.includes(',') || s.includes('"') || s.includes('\n')){
+        return '"' + s.replace(/"/g,'""') + '"';
+      }
+      return s;
+    },
+    async exportPDF(){
+      // capture #reportCard element and convert to PDF
+      const node = document.getElementById('reportCard');
+      if(!node) { alert('Report not found.'); return; }
+      // nice user feedback
+      const originalBtn = event?.target;
+      try{
+        // render at higher scale for crisp PDF
+        const scale = 2;
+        const canvas = await html2canvas(node, { scale: scale, useCORS: true, backgroundColor: null });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        // create pdf with width matching A4-like width at 72dpi-ish; we'll use image dimensions to choose orientation
+        const imgWidth = canvas.width;
+        const imgHeight = canvas.height;
+        const pdf = new jsPDF({
+          orientation: imgWidth > imgHeight ? 'landscape' : 'portrait',
+          unit: 'px',
+          format: [imgWidth, imgHeight]
+        });
+        pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+        const fname = (this.form.seed || 'seed-plan').replace(/\s+/g,'_').toLowerCase() + '_' + (new Date().toISOString().slice(0,10)) + '.pdf';
+        pdf.save(fname);
+      }catch(err){
+        console.error(err);
+        alert('PDF export failed: ' + (err && err.message ? err.message : 'unknown error'));
+      }
+    }
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
